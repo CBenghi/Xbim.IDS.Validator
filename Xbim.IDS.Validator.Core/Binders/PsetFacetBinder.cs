@@ -243,7 +243,7 @@ namespace Xbim.IDS.Validator.Core.Binders
                     failure = true;
                 }
 
-                var vals = string.Join(',', values.Select(v => GetNormalisedValue(v)));
+                var vals = string.Join(",", values.Select(v => GetNormalisedValue(v)));
                 if (satisfiedValue)
                 {
                     result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.PropertyValue!, vals, $"Value matched in {pset.Name}.{prop.Name}", prop));

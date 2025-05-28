@@ -151,7 +151,7 @@ namespace Xbim.IDS.Validator.Core.Binders
             IEnumerable<ExpressType> expressTypes = base.GetExpressTypes(rootTypes);
             if (!ExpressTypesAreValid(expressTypes))
             {
-                var types = string.Join(',', rootTypes);
+                var types = string.Join(",", rootTypes);
                 throw new InvalidOperationException($"Invalid IFC Types '{types}'");
             }
 

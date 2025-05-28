@@ -34,8 +34,7 @@ namespace Xbim.IDS.Validator.Core.Extensions
         /// <returns></returns>
         public static Version[] ExtractVersions(this string versionString) 
         {
-            var matches = pattern.Matches(versionString);
-
+            var matches = pattern.Matches(versionString).Cast<Match>();
             return matches.Select(m => m.Groups["version"].Value)
                 .Select(s => new Version(s))
                 .ToArray();
