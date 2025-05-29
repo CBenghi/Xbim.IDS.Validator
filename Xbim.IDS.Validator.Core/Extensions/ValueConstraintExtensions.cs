@@ -198,10 +198,8 @@ namespace Xbim.IDS.Validator.Core.Extensions
         /// <exception cref="NotImplementedException"></exception>
         public static string SingleValue(this ValueConstraint constraint)
         {
-
             var first = constraint?.AcceptedValues?.Single();
             Debug.Assert(first != null);
-
             switch (first)
             {
                 case ExactConstraint ec:
@@ -217,9 +215,8 @@ namespace Xbim.IDS.Validator.Core.Extensions
                     return vc.ToString();
 
                 default:
-                    throw new NotImplementedException(first.GetType().Name);
+                    throw new NotImplementedException(first!.GetType().Name);
             }
-
         }
     }
 }
