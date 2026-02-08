@@ -61,6 +61,15 @@ namespace Xbim.IDS.Validator.Core.Tests.TestCases
             outcome.Status.Should().Be(expected);
         }
 
+        [InlineData(@"TestCases/xbim/pass-userdefined_predefined_types_may_be_specified.ids", ValidationStatus.Pass)]
+        [Theory]
+        public async Task Issue_Userdefined_Applicability_Failed(string idsFile, ValidationStatus expected)
+        {
+            var outcome = await VerifyIdsFile(idsFile, options: new VerificationOptions { PermittedIdsAuditStatuses = VerificationOptions.Relaxed });
+
+            outcome.Status.Should().Be(expected);
+        }
+
 
         [InlineData(@"TestCases/xbim/pass-ifc4-measures-supported.ids")]
         [Theory]
@@ -71,6 +80,24 @@ namespace Xbim.IDS.Validator.Core.Tests.TestCases
             outcome.Status.Should().Be(ValidationStatus.Pass);
         }
 
+        [InlineData(@"TestCases/xbim/fail-regex_patterns_with_or.ids")]
+        [Theory]
+        public async Task Xbim_Regex_Patterns_with_Or(string idsFile)
+        {
+            var outcome = await VerifyIdsFile(idsFile, false, XbimSchemaVersion.Ifc4, new VerificationOptions { IncludeSubtypes = true, PermittedIdsAuditStatuses = VerificationOptions.AnyState });
 
+            outcome.Status.Should().Be(ValidationStatus.Fail);
+        }
+
+        [InlineData(@"TestCases/xbim/pass-ifc4-projects-support_properties.ids")]
+        [Theory]
+        public async Task Xbim_Ifc4_Projects_Have_Properties(string idsFile)
+        {
+            var outcome = await VerifyIdsFile(idsFile, false, XbimSchemaVersion.Ifc4, new VerificationOptions { IncludeSubtypes = true, PermittedIdsAuditStatuses = VerificationOptions.AnyState });
+
+            outcome.Status.Should().Be(ValidationStatus.Pass);
+        }
+
+        //pass-ifc4-projects-support_properties
     }
 }

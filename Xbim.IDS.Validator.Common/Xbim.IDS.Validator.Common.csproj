@@ -19,8 +19,8 @@
   
   <ItemGroup>
     <PackageReference Include="Microsoft.Bcl.HashCode" Version="6.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Options" Version="6.0.0" />
-    <PackageReference Include="Xbim.InformationSpecifications" Version="1.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="9.0.10" />
+    <PackageReference Include="Xbim.InformationSpecifications" Version="1.0.14" />
     <PackageReference Include="Nullable" Version="1.3.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
@@ -31,7 +31,7 @@
     <PackageReference Include="Xbim.Essentials" Version="5.1.341" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetXbimV6)' == 'true'">
-    <PackageReference Include="Xbim.Essentials" Version="6.0.521" />
+    <PackageReference Include="Xbim.Essentials" Version="6.0.563" />
   </ItemGroup>
 
 </Project>

@@ -9,8 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Xbim.Essentials" Version="6.0.521" />
-    <PackageReference Include="Xbim.InformationSpecifications" Version="1.0.10" />
+    <PackageReference Include="Xbim.Essentials" Version="6.0.563" />
+    <PackageReference Include="Xbim.InformationSpecifications" Version="1.0.14" />
   </ItemGroup>
 
 </Project>
