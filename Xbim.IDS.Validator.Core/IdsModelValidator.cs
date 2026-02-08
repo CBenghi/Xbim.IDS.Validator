@@ -48,6 +48,8 @@ namespace Xbim.IDS.Validator.Core
 
         private IIdsModelBinder ModelBinder { get; }
 
+        public IIdsModelBinder GetBinder() => ModelBinder;
+
         /// <inheritdoc/>
         public ValidationOutcome ValidateAgainstIds(IModel model, string idsFile, ILogger logger, VerificationOptions? options = default)
         {
@@ -70,8 +72,7 @@ namespace Xbim.IDS.Validator.Core
             try
             {
                 verificationOptions ??= new VerificationOptions();
-                ModelBinder.SetOptions(verificationOptions);
-
+                SetOptionsOnBinder(verificationOptions);
                 var outcome = new ValidationOutcome(idsSpec);
                 if (verificationOptions.PermittedIdsAuditStatuses != VerificationOptions.AnyState)
                 {
@@ -153,7 +154,7 @@ namespace Xbim.IDS.Validator.Core
 
             try
             {
-                ModelBinder.SetOptions(verificationOptions);
+                SetOptionsOnBinder(verificationOptions);
 
                 if (!Xids.CanLoad(new FileInfo(idsFile)))
                 {
@@ -162,7 +163,7 @@ namespace Xbim.IDS.Validator.Core
                     userLogger.LogError("Unable to open IDS file '{idsFile}", idsFile);
                     return outcome;
                 }
-                
+
                 Xids? idsSpec = LoadIdsFile(idsFile, userLogger, verificationOptions);
                 if (idsSpec == null)
                 {
@@ -180,6 +181,11 @@ namespace Xbim.IDS.Validator.Core
                 badOutcome.MarkCompletelyFailed(ex.Message);
                 return await Task.FromResult(badOutcome);
             }
+        }
+
+        public void SetOptionsOnBinder(VerificationOptions? verificationOptions)
+        {
+            ModelBinder.SetOptions(verificationOptions);
         }
 
         private Xids? LoadIdsFile(string idsFile, ILogger logger, VerificationOptions? verificationOptions)
@@ -216,7 +222,9 @@ namespace Xbim.IDS.Validator.Core
             return Xids.LoadBuildingSmartIDS(idsFile, logger);
         }
 
-        private ValidationRequirement ValidateRequirement(Specification spec, IModel model, ILogger userLogger, CancellationToken token, VerificationOptions options)
+
+
+        public ValidationRequirement ValidateRequirement(Specification spec, IModel model, ILogger userLogger, CancellationToken token, VerificationOptions options)
         {
             if (spec is null)
             {

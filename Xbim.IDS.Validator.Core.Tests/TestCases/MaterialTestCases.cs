@@ -16,7 +16,6 @@ namespace Xbim.IDS.Validator.Core.Tests.TestCases
         {
             // Schema dependent tests
             { "fail-a_constituent_set_with_no_data_will_fail_a_value_check.ids" , new [] { XbimSchemaVersion.Ifc4} },
-            
             { "pass-a_material_category_may_pass_the_value_check.ids", new [] { XbimSchemaVersion.Ifc4 } },
             { "pass-any_constituent_category_in_a_constituent_set_will_pass_a_value_check.ids", new [] { XbimSchemaVersion.Ifc4 } },
             { "pass-any_constituent_name_in_a_constituent_set_will_pass_a_value_check.ids", new [] { XbimSchemaVersion.Ifc4 } },
@@ -30,10 +29,7 @@ namespace Xbim.IDS.Validator.Core.Tests.TestCases
             { "pass-any_material_name_in_a_profile_set_will_pass_a_value_check.ids", new [] { XbimSchemaVersion.Ifc4 } },
             { "pass-any_profile_category_in_a_profile_set_will_pass_a_value_check.ids", new [] { XbimSchemaVersion.Ifc4 } },
             { "pass-any_profile_name_in_a_profile_set_will_pass_a_value_check.ids", new [] { XbimSchemaVersion.Ifc4 } },
-
         };
-
-      
 
         [MemberData(nameof(GetPassTestCases))]
         [Theory]
