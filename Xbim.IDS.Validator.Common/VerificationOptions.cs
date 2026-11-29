@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Xbim.IDS.Validator.Core.Interfaces;
 using Xbim.InformationSpecifications;
@@ -57,6 +57,20 @@ namespace Xbim.IDS.Validator.Core
         public bool PerformInPlaceSchemaUpgrade { get; set; } = true;
 
         /// <summary>
+        /// Controls how exact IFC class names in <see cref="IfcTypeFacet"/> are cased when loading an IDS file.
+        /// </summary>
+        /// <remarks>Defaults to <see cref="IfcTypeCaseMode.Preserve"/> so non-compliant entity casing in IDS XML is preserved and reported rather than silently normalized.
+        /// Set to <see cref="IfcTypeCaseMode.UpperCase"/> to opt into automatic cleanup on load.</remarks>
+        public IfcTypeCaseMode IfcTypeCaseMode { get; set; } = IfcTypeCaseMode.Preserve;
+
+        /// <summary>
+        /// Controls which facets perform case-insensitive string matching during validation and applicability selection.
+        /// </summary>
+        /// <remarks>Defaults to <see cref="CaseInsensitiveFacets.None"/> for strict buildingSMART IDS 1.0 compliance (all facets case-sensitive).
+        /// For programmatic or legacy <see cref="Xids"/> workflows, opt in per facet (e.g. <see cref="CaseInsensitiveFacets.Classification"/> or <see cref="CaseInsensitiveFacets.All"/>).</remarks>
+        public CaseInsensitiveFacets CaseInsensitiveFacets { get; set; } = CaseInsensitiveFacets.None;
+
+        /// <summary>
         /// Determines if verification will skip over specifications when the model schema is not compatible with the ifcVersion
         /// </summary>
         public bool SkipIncompatibleSpecification { get; set; } = false;
@@ -97,5 +111,35 @@ namespace Xbim.IDS.Validator.Core
         public IList<ISpecificationExclusion> EntityExclusions { get; set; } = new List<ISpecificationExclusion>();
     }
 
-    
+    /// <summary>
+    /// Flags identifying which IDS facets should evaluate string constraints case-insensitively.
+    /// </summary>
+    [Flags]
+    public enum CaseInsensitiveFacets
+    {
+        /// <summary>
+        /// Strict IDS 1.0 behavior: all facets match case-sensitively.
+        /// </summary>
+        None = 0,
+
+        /// <summary>
+        /// Match IFC entity names case-insensitively during entity requirement validation.
+        /// </summary>
+        Entity = 1,
+
+        /// <summary>
+        /// Match classification system names and classification identifiers case-insensitively.
+        /// </summary>
+        Classification = 2,
+
+        /// <summary>
+        /// Match material names and categories case-insensitively.
+        /// </summary>
+        Material = 4,
+
+        /// <summary>
+        /// Match entity, classification, and material facets case-insensitively.
+        /// </summary>
+        All = Entity | Classification | Material
+    }
 }

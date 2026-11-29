@@ -51,6 +51,8 @@ var options = new VerificationOptions
     OutputFullEntity = true,            // Returns the full IFC entity in results, not just key
     PerformInPlaceSchemaUpgrade = true, // Update old IDS schemas to latest version
     PermittedIdsAuditStatuses = VerificationOptions.Relaxed,    // Silently ignore some IDS schema errors - just log the fault
+    IfcTypeCaseMode = IfcTypeCaseMode.Preserve,                 // Preserve IDS XML entity casing (default); use UpperCase to auto-clean
+    CaseInsensitiveFacets = CaseInsensitiveFacets.None,         // Strict IDS 1.0 case-sensitive matching (default)
             
     // IncludeSubtypes = true           // Include derived IFC Entity types in Selection
     // AllowDerivedAttributes = true,   // Allow Derived attributes to be tested.
@@ -139,6 +141,13 @@ It currently supports:
     - [x] Support for use of IFC2x3 [occurrence type mapping](https://github.com/buildingSMART/IDS/blob/development/Documentation/ImplementersDocumentation/ifc2x3-occurrence-type-mapping-table.md) - e.g. to support IfcAirTerminal queries via an inferred IfcAirTerminalType definition [See IDS#116](https://github.com/buildingSMART/IDS/issues/116)  [Usage Example](Xbim.IDS.Validator.Core.Tests/TestCases/xbim/pass-ifc2x3-air_terminal_edge_case.ids)
 
 The library has been tested against the [IDS test suite](https://github.com/buildingSMART/IDS/blob/development/Documentation/ImplementersDocumentation/TestCases/scripts.md) with a 100% pass rate.
+
+## v2.0 Breaking Changes (IDS 1.0 Compliance)
+
+Starting in `2.0.0-preview.1`:
+- **Case-sensitive matching by default:** `Entity`, `Classification`, and `Material` facets now match case-sensitively by default to align with the buildingSMART IDS 1.0 specification. To opt into case-insensitive matching for legacy or programmatic `Xids` workflows, configure `VerificationOptions.CaseInsensitiveFacets` (e.g. `CaseInsensitiveFacets.Classification | CaseInsensitiveFacets.Material` or `CaseInsensitiveFacets.All`).
+- **Entity casing preserved on load:** `ValidateAgainstIdsAsync` loads IDS XML with `VerificationOptions.IfcTypeCaseMode = IfcTypeCaseMode.Preserve` by default so non-uppercase IFC entity names fail with clear diagnostics instead of being silently normalized. Set `IfcTypeCaseMode = IfcTypeCaseMode.UpperCase` to opt into automatic cleanup on load.
+- **Raw XML schema auditing:** `ValidateAgainstIdsAsync` now audits the input XML (after optional schema migration/detokenisation, before `Xids` loading) and exposes the result via `ValidationOutcome.IdsAuditStatus`. Non-standard IDS extensions such as COBie (`ifcVersion="COBIE2.4"`) require `PermittedIdsAuditStatuses = VerificationOptions.AnyState`.
 
 ## To-do list
 

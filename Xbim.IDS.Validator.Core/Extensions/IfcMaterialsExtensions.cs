@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,15 +21,16 @@ namespace Xbim.IDS.Validator.Core.Extensions
         /// </summary>
         /// <param name="relAssociates"></param>
         /// <param name="materialFacet"></param>
+        /// <param name="ignoreCase"></param>
         /// <returns></returns>
-        public static IEnumerable<IIfcObjectDefinition> GetIfcObjectsUsingMaterials(this IEnumerable<IIfcRelAssociatesMaterial> relAssociates, MaterialFacet materialFacet)
+        public static IEnumerable<IIfcObjectDefinition> GetIfcObjectsUsingMaterials(this IEnumerable<IIfcRelAssociatesMaterial> relAssociates, MaterialFacet materialFacet, bool ignoreCase = false)
         {
             if (materialFacet is null)
             {
                 throw new ArgumentNullException(nameof(materialFacet));
             }
 
-            return relAssociates.FilterByMaterialFacet(materialFacet)
+            return relAssociates.FilterByMaterialFacet(materialFacet, ignoreCase)
                     .SelectMany(r => r.RelatedObjects).OfType<IIfcObjectDefinition>();
         }
 
@@ -38,10 +39,11 @@ namespace Xbim.IDS.Validator.Core.Extensions
         /// </summary>
         /// <param name="ent"></param>
         /// <param name="facet"></param>
+        /// <param name="ignoreCase"></param>
         /// <returns></returns>
-        public static IEnumerable<IIfcObjectDefinition> WhereAssociatedWithMaterial(this IEnumerable<IIfcObjectDefinition> ent, MaterialFacet facet)
+        public static IEnumerable<IIfcObjectDefinition> WhereAssociatedWithMaterial(this IEnumerable<IIfcObjectDefinition> ent, MaterialFacet facet, bool ignoreCase = false)
         {
-            return ent.Where(e => e.HasAssociations.OfType<IIfcRelAssociatesMaterial>().FilterByMaterialFacet(facet).Any());
+            return ent.Where(e => e.HasAssociations.OfType<IIfcRelAssociatesMaterial>().FilterByMaterialFacet(facet, ignoreCase).Any());
         }
 
         /// <summary>
@@ -201,20 +203,20 @@ namespace Xbim.IDS.Validator.Core.Extensions
         
 
 
-        private static IEnumerable<IIfcRelAssociatesMaterial> FilterByMaterialFacet(this IEnumerable<IIfcRelAssociatesMaterial> relAssociates, MaterialFacet facet)
+        private static IEnumerable<IIfcRelAssociatesMaterial> FilterByMaterialFacet(this IEnumerable<IIfcRelAssociatesMaterial> relAssociates, MaterialFacet facet, bool ignoreCase)
         {
-            return relAssociates.Where(r => r.RelatingMaterial.MaterialIsSatisfiedBy(facet));
+            return relAssociates.Where(r => r.RelatingMaterial.MaterialIsSatisfiedBy(facet, ignoreCase));
         }
 
 
-        private static bool MaterialIsSatisfiedBy(this IIfcMaterialSelect material, MaterialFacet facet)
+        private static bool MaterialIsSatisfiedBy(this IIfcMaterialSelect material, MaterialFacet facet, bool ignoreCase)
         {
             if(facet.Value != null)
             {
                 var candidates = GetMaterialNames(material);
                 foreach (var candidate in candidates)
                 {
-                    if(facet.Value.IsSatisfiedBy(candidate, true))
+                    if(facet.Value.IsSatisfiedBy(candidate, ignoreCase))
                     {
                         return true;
                     }

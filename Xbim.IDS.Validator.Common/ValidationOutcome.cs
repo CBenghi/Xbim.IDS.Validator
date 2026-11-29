@@ -1,5 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
+using IdsLib;
 using Xbim.IDS.Validator.Core;
 using Xbim.InformationSpecifications;
 
@@ -38,6 +39,11 @@ namespace Xbim.IDS.Validator.Common
         /// The overall message from the run
         /// </summary>
         public string? Message { get; private set; }
+
+        /// <summary>
+        /// The IDS standard audit status from <see cref="Audit"/> when schema auditing was performed, or <c>null</c> if auditing was skipped.
+        /// </summary>
+        public Audit.Status? IdsAuditStatus { get; set; }
 
         /// <summary>
         /// Marks the outcome as catestrophically failed

@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -22,11 +22,11 @@ namespace Xbim.IDS.Validator.Core.Extensions
         /// <param name="candidateValue"></param>
         /// <param name="ctx"></param>
         /// <param name="logger"></param>
-        /// <param name="caseSensitive"></param>
+        /// <param name="ignoreCase">When <c>true</c>, ignores case during string comparison; otherwise compares case-sensitively.</param>
         /// <returns></returns>
         /// <exception cref="NotImplementedException"></exception>
         [return: NotNull]
-        public static bool ExpectationIsSatisifedBy<T>([NotNullWhen(true)]this ValueConstraint? constraint, object candidateValue, ValidationContext<T> ctx, ILogger? logger = null, bool caseSensitive = false) where T: IFacet
+        public static bool ExpectationIsSatisifedBy<T>([NotNullWhen(true)]this ValueConstraint? constraint, object candidateValue, ValidationContext<T> ctx, ILogger? logger = null, bool ignoreCase = false) where T: IFacet
         {
             var expectation = ctx.FacetCardinality switch
             {
@@ -36,7 +36,7 @@ namespace Xbim.IDS.Validator.Core.Extensions
                 
                 _ => throw new NotImplementedException()
             };
-            return constraint?.IsSatisfiedBy(candidateValue, caseSensitive, logger) == expectation;
+            return constraint?.IsSatisfiedBy(candidateValue, ignoreCase, logger) == expectation;
         }
 
         /// <summary>

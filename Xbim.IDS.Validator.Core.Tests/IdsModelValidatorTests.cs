@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Xbim.Common;
 using Xbim.IDS.Validator.Core.Exclusions;
@@ -362,6 +362,46 @@ namespace Xbim.IDS.Validator.Core.Tests
 
             results.IdsDocument.SpecificationsGroups.First().Milestone.Should().Be("{{Milestone}}", "Not token provided");
 
+        }
+
+        [Fact]
+        public async Task Invalid_Entity_Casing_Is_Reported_According_To_Options()
+        {
+            string modelFile = @"TestCases\entity\invalid-entities_must_be_specified_as_uppercase_strings.ifc";
+            string idsScript = @"TestCases\entity\invalid-entities_must_be_specified_as_uppercase_strings.ids";
+
+            using var model = BuildModel(modelFile);
+            var logger = TestEnvironment.GetXunitLogger<IdsModelValidatorTests>(output);
+            var idsValidator = provider.GetRequiredService<IIdsModelValidator>();
+
+            // 1. Strict mode: fails fast at raw XML audit before running specifications
+            var strictOutcome = await idsValidator.ValidateAgainstIdsAsync(model, idsScript, logger,
+                verificationOptions: new VerificationOptions { PermittedIdsAuditStatuses = VerificationOptions.Strict });
+
+            strictOutcome.Status.Should().Be(ValidationStatus.Error);
+            strictOutcome.IdsAuditStatus.Should().Be(IdsLib.Audit.Status.IdsContentError);
+            strictOutcome.ExecutedRequirements.Should().BeEmpty();
+
+            // 2. Relaxed + Preserve (default): records audit error and fails entity requirement with casing feedback
+            var relaxedOutcome = await idsValidator.ValidateAgainstIdsAsync(model, idsScript, logger,
+                verificationOptions: new VerificationOptions { PermittedIdsAuditStatuses = VerificationOptions.Relaxed });
+
+            relaxedOutcome.Status.Should().Be(ValidationStatus.Fail);
+            relaxedOutcome.IdsAuditStatus.Should().Be(IdsLib.Audit.Status.IdsContentError);
+            relaxedOutcome.ExecutedRequirements.Should().ContainSingle();
+            relaxedOutcome.ExecutedRequirements[0].FailedResults.Should().ContainSingle()
+                .Which.Messages.Should().Contain(m => m.ToString().Contains("uppercase", StringComparison.OrdinalIgnoreCase));
+
+            // 3. Relaxed + opt-in UpperCase cleanup: still records raw XML audit error, but normalizes on load and passes model check
+            var cleanedOutcome = await idsValidator.ValidateAgainstIdsAsync(model, idsScript, logger,
+                verificationOptions: new VerificationOptions
+                {
+                    PermittedIdsAuditStatuses = VerificationOptions.Relaxed,
+                    IfcTypeCaseMode = IfcTypeCaseMode.UpperCase
+                });
+
+            cleanedOutcome.Status.Should().Be(ValidationStatus.Pass);
+            cleanedOutcome.IdsAuditStatus.Should().Be(IdsLib.Audit.Status.IdsContentError);
         }
 
 

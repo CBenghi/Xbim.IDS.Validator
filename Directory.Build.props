@@ -1,8 +1,8 @@
 <Project>
   <PropertyGroup>
     <TargetXbimV6>true</TargetXbimV6> <!-- Set false to target 5.1 and omit IFC4x3 support -->
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <Version>1.0.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <Version>2.0.0-preview.1</Version>
     <Copyright>xbim Ltd</Copyright>
     <Authors>Andy Ward, xbim</Authors>
     <PackageIcon>XbimIcon.png</PackageIcon>

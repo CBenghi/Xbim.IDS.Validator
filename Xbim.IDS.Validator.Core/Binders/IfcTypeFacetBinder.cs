@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,6 +7,7 @@ using Xbim.Common;
 using Xbim.Common.Metadata;
 using Xbim.IDS.Validator.Core.Extensions;
 using Xbim.IDS.Validator.Core.Helpers;
+using Xbim.IDS.Validator.Common.Interfaces;
 using Xbim.Ifc4.Interfaces;
 using Xbim.InformationSpecifications;
 using static Xbim.InformationSpecifications.RequirementCardinalityOptions;
@@ -14,14 +15,22 @@ using static Xbim.InformationSpecifications.RequirementCardinalityOptions;
 namespace Xbim.IDS.Validator.Core.Binders
 {
 
-    public class IfcTypeFacetBinder : FacetBinderBase<IfcTypeFacet>
+    public class IfcTypeFacetBinder : FacetBinderBase<IfcTypeFacet>, ISupportOptions
     {
         private readonly ILogger<IfcTypeFacetBinder> logger;
+        private VerificationOptions? options;
 
         public IfcTypeFacetBinder(ILogger<IfcTypeFacetBinder> logger) : base(logger)
         {
             this.logger = logger;
         }
+
+        public void SetOptions(VerificationOptions? options)
+        {
+            this.options = options;
+        }
+
+        private bool IgnoreCase => options?.CaseInsensitiveFacets.HasFlag(CaseInsensitiveFacets.Entity) == true;
 
 
         /// <summary>
@@ -115,30 +124,39 @@ namespace Xbim.IDS.Validator.Core.Binders
                 result.FailWithError(ValidationMessage.Failure(ctx, fn => fn.IfcType!, null, "Invalid IFC Type", item)); 
                 return;
             }
-            var actualEntityType = entityType.Name.ToUpperInvariant();
+            var actualEntityType = entityType.Name;
             var currentEntityType = entityType;
+            var matchedIgnoringCase = false;
 
-            
             // We can't easily get IfcType Subtypes since the constraint could be complex
             // Instead when IncludeSubtypes = true, we get the supertypes and see if any of them satisfy
             while(currentEntityType != null)
             {
-                var actualName = currentEntityType?.Name.ToUpperInvariant();
-                if (f.IfcType.ExpectationIsSatisifedBy(actualName, ctx, logger))
+                var actualName = currentEntityType.Name.ToUpperInvariant();
+                if (f.IfcType.ExpectationIsSatisifedBy(actualName, ctx, logger, ignoreCase: IgnoreCase))
                 {
                     result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.IfcType!, actualName, "Correct IFC Type", item));
                     break;
                 }
                 else
                 {
-                    if (f!.IncludeSubtypes && currentEntityType!.SuperType != null)
+                    if (!IgnoreCase && !matchedIgnoringCase && ctx.FacetCardinality != Cardinality.Prohibited
+                        && f.IfcType.ExpectationIsSatisifedBy(actualName, ctx, logger, ignoreCase: true))
+                    {
+                        matchedIgnoringCase = true;
+                    }
+
+                    if (f!.IncludeSubtypes && currentEntityType.SuperType != null)
                     {
                         // Get entity's supertype and test that
-                        currentEntityType = currentEntityType?.SuperType;
+                        currentEntityType = currentEntityType.SuperType;
                     } 
                     else
                     {
-                        result.Fail(ValidationMessage.Failure(ctx, fn => fn.IfcType!, actualEntityType, "IFC Type incorrect", item));
+                        var reason = matchedIgnoringCase
+                            ? "IFC Type casing invalid (IDS requires uppercase entity names)"
+                            : "IFC Type incorrect";
+                        result.Fail(ValidationMessage.Failure(ctx, fn => fn.IfcType!, actualEntityType, reason, item));
                         break;
                     }
                 }

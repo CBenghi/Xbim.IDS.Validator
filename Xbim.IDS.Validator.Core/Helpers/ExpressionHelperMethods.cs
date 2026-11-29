@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,15 +27,15 @@ namespace Xbim.IDS.Validator.Core.Helpers
             m.ReturnType.GetGenericTypeDefinition() == typeof(IEnumerable<>));
         
         private static MethodInfo _enumerableIfcObjectsWithPropertiesMethod = typeof(IfcPropertiesExtensions).GetMethod(nameof(IfcPropertiesExtensions.GetIfcObjectsWithProperties), new Type[] { typeof(IEnumerable<IIfcPropertySetDefinition>), typeof(IfcPropertyFacet)});
-        private static MethodInfo _enumerableIfcAssociatesClassificationMethod = typeof(IfcClassificationExtensions).GetMethod(nameof(IfcClassificationExtensions.GetIfcObjectsUsingClassification), new Type[] { typeof(IEnumerable<IIfcRelAssociatesClassification>), typeof(IfcClassificationFacet) });
-        private static MethodInfo _enumerableIfcMaterialSelectorMethod = typeof(IfcMaterialsExtensions).GetMethod(nameof(IfcMaterialsExtensions.GetIfcObjectsUsingMaterials), new Type[] { typeof(IEnumerable<IIfcRelAssociatesMaterial>), typeof(MaterialFacet) });
+        private static MethodInfo _enumerableIfcAssociatesClassificationMethod = typeof(IfcClassificationExtensions).GetMethod(nameof(IfcClassificationExtensions.GetIfcObjectsUsingClassification), new Type[] { typeof(IEnumerable<IIfcRelAssociatesClassification>), typeof(IfcClassificationFacet), typeof(bool) });
+        private static MethodInfo _enumerableIfcMaterialSelectorMethod = typeof(IfcMaterialsExtensions).GetMethod(nameof(IfcMaterialsExtensions.GetIfcObjectsUsingMaterials), new Type[] { typeof(IEnumerable<IIfcRelAssociatesMaterial>), typeof(MaterialFacet), typeof(bool) });
         private static MethodInfo _enumerableIfcPartofRelatedMethod = typeof(IfcRelationsExtensions).GetMethod(nameof(IfcRelationsExtensions.GetRelatedIfcObjects), new Type[] { typeof(IEnumerable<IIfcRelationship>), typeof(PartOfFacet) });
 
         private static MethodInfo _enumerableWhereIfcEntityHasPredefinedTypeMethod = GenericMethodOf(_ => IfcEntityTypeExtensions.WhereHasPredefinedType<IIfcObjectDefinition>(default(IEnumerable<IIfcObjectDefinition>), default));
         private static MethodInfo _enumerableWhereObjAssociatedWithPropertyMethod = typeof(IfcPropertiesExtensions).GetMethod(nameof(IfcPropertiesExtensions.WhereAssociatedWithProperty), new Type[] { typeof(IEnumerable<IIfcObject>), typeof(IfcPropertyFacet) });
         private static MethodInfo _enumerableWhereTypeAssociatedWithPropertyMethod = typeof(IfcPropertiesExtensions).GetMethod(nameof(IfcPropertiesExtensions.WhereAssociatedWithProperty), new Type[] { typeof(IEnumerable<IIfcTypeObject>), typeof(IfcPropertyFacet) });
-        private static MethodInfo _enumerableWhereAssociatedWithClassificationMethod = typeof(IfcClassificationExtensions).GetMethod(nameof(IfcClassificationExtensions.WhereAssociatedWithClassification), new Type[] { typeof(IEnumerable<IIfcObjectDefinition>), typeof(IfcClassificationFacet) });
-        private static MethodInfo _enumerableWhereAssociatedWithMaterialMethod = typeof(IfcMaterialsExtensions).GetMethod(nameof(IfcMaterialsExtensions.WhereAssociatedWithMaterial), new Type[] { typeof(IEnumerable<IIfcObjectDefinition>), typeof(MaterialFacet) });
+        private static MethodInfo _enumerableWhereAssociatedWithClassificationMethod = typeof(IfcClassificationExtensions).GetMethod(nameof(IfcClassificationExtensions.WhereAssociatedWithClassification), new Type[] { typeof(IEnumerable<IIfcObjectDefinition>), typeof(IfcClassificationFacet), typeof(bool) });
+        private static MethodInfo _enumerableWhereAssociatedWithMaterialMethod = typeof(IfcMaterialsExtensions).GetMethod(nameof(IfcMaterialsExtensions.WhereAssociatedWithMaterial), new Type[] { typeof(IEnumerable<IIfcObjectDefinition>), typeof(MaterialFacet), typeof(bool) });
         private static MethodInfo _enumerableWhereObjectPartOfMethod = typeof(IfcRelationsExtensions).GetMethod(nameof(IfcRelationsExtensions.WhereHasPartOfRelationship), new Type[] { typeof(IEnumerable<IIfcObjectDefinition>), typeof(PartOfFacet) });
 
         private static MethodInfo _idsValidationIsSatisifiedMethod = typeof(IValueConstraintComponent).GetMethod(nameof(IValueConstraintComponent.IsSatisfiedBy), new Type[] { typeof(object), typeof(ValueConstraint), typeof(bool), typeof(ILogger) });

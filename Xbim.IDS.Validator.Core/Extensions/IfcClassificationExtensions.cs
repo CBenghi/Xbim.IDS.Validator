@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -24,8 +24,9 @@ namespace Xbim.IDS.Validator.Core.Extensions
         /// <remarks>The filtering also accounts for hierarchical classification schemes</remarks>
         /// <param name="relAssociates"></param>
         /// <param name="facet"></param>
+        /// <param name="ignoreCase"></param>
         /// <returns></returns>
-        public static IEnumerable<IIfcObjectDefinition> GetIfcObjectsUsingClassification(this IEnumerable<IIfcRelAssociatesClassification> relAssociates, IfcClassificationFacet facet)
+        public static IEnumerable<IIfcObjectDefinition> GetIfcObjectsUsingClassification(this IEnumerable<IIfcRelAssociatesClassification> relAssociates, IfcClassificationFacet facet, bool ignoreCase = false)
         {
             if (facet is null)
             {
@@ -35,7 +36,7 @@ namespace Xbim.IDS.Validator.Core.Extensions
             // When Getting objects we cast the net wide, starting at IIfcRelAssociatesClassification and traversing from Types to instances
             // This differs to filtering (WhereAssociatedToClassification), where we determine if existing selection meets classification criteria
 
-            var matchingRels = relAssociates.FilterByClassificationFacet(facet);
+            var matchingRels = relAssociates.FilterByClassificationFacet(facet, ignoreCase);
             // Find objects with matching classifications
             IEnumerable<IIfcObjectDefinition> results = matchingRels
                 .SelectMany(r => r.RelatedObjects).OfType<IIfcObject>();
@@ -56,14 +57,15 @@ namespace Xbim.IDS.Validator.Core.Extensions
         /// </summary>
         /// <param name="ent"></param>
         /// <param name="facet"></param>
+        /// <param name="ignoreCase"></param>
         /// <returns></returns>
-        public static IEnumerable<IIfcObjectDefinition> WhereAssociatedWithClassification(this IEnumerable<IIfcObjectDefinition> ent, IfcClassificationFacet facet)
+        public static IEnumerable<IIfcObjectDefinition> WhereAssociatedWithClassification(this IEnumerable<IIfcObjectDefinition> ent, IfcClassificationFacet facet, bool ignoreCase = false)
         {
             // Where classification matches directly, or an object's Type matches classification
             IEnumerable<IIfcObjectDefinition> results = ent.Where(e => e.HasAssociations.OfType<IIfcRelAssociatesClassification>()
-                .FilterByClassificationFacet(facet).Any() ||
+                .FilterByClassificationFacet(facet, ignoreCase).Any() ||
                 e is IIfcObject t && t.IsTypedBy.Any(r => r.RelatingType.HasAssociations.OfType<IIfcRelAssociatesClassification>()
-                .FilterByClassificationFacet(facet).Any()));
+                .FilterByClassificationFacet(facet, ignoreCase).Any()));
 
 
             return results;
@@ -75,23 +77,24 @@ namespace Xbim.IDS.Validator.Core.Extensions
         /// </summary>
         /// <param name="relAssociates"></param>
         /// <param name="facet"></param>
+        /// <param name="ignoreCase"></param>
         /// <returns></returns>
-        public static IEnumerable<IIfcClassificationSelect> GetClassificationReferences(this IEnumerable<IIfcRelAssociatesClassification> relAssociates, IfcClassificationFacet facet)
+        public static IEnumerable<IIfcClassificationSelect> GetClassificationReferences(this IEnumerable<IIfcRelAssociatesClassification> relAssociates, IfcClassificationFacet facet, bool ignoreCase = false)
         {
             if (facet is null)
             {
                 throw new ArgumentNullException(nameof(facet));
             }
-            return relAssociates.FilterByClassificationFacet(facet)
+            return relAssociates.FilterByClassificationFacet(facet, ignoreCase)
                 .Select(r => r.RelatingClassification).OfType<IIfcClassificationSelect>();
 
         }
 
-        private static IEnumerable<IIfcRelAssociatesClassification> FilterByClassificationFacet(this IEnumerable<IIfcRelAssociatesClassification> relAssociates, IfcClassificationFacet facet)
+        private static IEnumerable<IIfcRelAssociatesClassification> FilterByClassificationFacet(this IEnumerable<IIfcRelAssociatesClassification> relAssociates, IfcClassificationFacet facet, bool ignoreCase)
         {
             return relAssociates.Where(r => 
-                (facet.Identification == null || r.RelatingClassification.GetClassificationIdentifiers().Any(id => facet.Identification.IsSatisfiedBy(id, true))) &&
-                (facet.ClassificationSystem == null || facet.ClassificationSystem.IsSatisfiedBy(r.RelatingClassification.GetSystemName(), true)));
+                (facet.Identification == null || r.RelatingClassification.GetClassificationIdentifiers().Any(id => facet.Identification.IsSatisfiedBy(id, ignoreCase))) &&
+                (facet.ClassificationSystem == null || facet.ClassificationSystem.IsSatisfiedBy(r.RelatingClassification.GetSystemName(), ignoreCase)));
 
         }
 

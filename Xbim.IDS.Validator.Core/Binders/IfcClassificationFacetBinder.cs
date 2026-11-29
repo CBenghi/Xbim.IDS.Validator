@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -8,20 +8,29 @@ using System.Reflection;
 using Xbim.Common;
 using Xbim.IDS.Validator.Core.Extensions;
 using Xbim.IDS.Validator.Core.Helpers;
+using Xbim.IDS.Validator.Common.Interfaces;
 using Xbim.Ifc4.Interfaces;
 using Xbim.InformationSpecifications;
 using static Xbim.InformationSpecifications.RequirementCardinalityOptions;
 
 namespace Xbim.IDS.Validator.Core.Binders
 {
-    public class IfcClassificationFacetBinder : FacetBinderBase<IfcClassificationFacet>
+    public class IfcClassificationFacetBinder : FacetBinderBase<IfcClassificationFacet>, ISupportOptions
     {
         private readonly ILogger<IfcClassificationFacetBinder> logger;
+        private VerificationOptions? options;
 
         public IfcClassificationFacetBinder(ILogger<IfcClassificationFacetBinder> logger) : base(logger)
         {
             this.logger = logger;
         }
+
+        public void SetOptions(VerificationOptions? options)
+        {
+            this.options = options;
+        }
+
+        private bool IgnoreCase => options?.CaseInsensitiveFacets.HasFlag(CaseInsensitiveFacets.Classification) == true;
 
         public override Expression BindSelectionExpression(Expression baseExpression, IfcClassificationFacet facet)
         {
@@ -202,7 +211,7 @@ namespace Xbim.IDS.Validator.Core.Binders
             if (!facet.ClassificationSystem.IsNullOrEmpty())
             {
                 var systemName = system.Name.Value?.ToString();
-                if(facet.ClassificationSystem.ExpectationIsSatisifedBy(systemName, ctx, logger, true) == true)
+                if(facet.ClassificationSystem.ExpectationIsSatisifedBy(systemName, ctx, logger, ignoreCase: IgnoreCase) == true)
                 {
                     result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.ClassificationSystem!, systemName, "Classification System matched", system));
                     matched |= ClassificationSatisfiedBy.System;
@@ -244,7 +253,7 @@ namespace Xbim.IDS.Validator.Core.Binders
             foreach (var match in matches)
             {
                 var id = match.GetClassificationIdentifiers(logger)
-                    .FirstOrDefault(id => facet.Identification.ExpectationIsSatisifedBy(id, ctx, logger, true));
+                    .FirstOrDefault(id => facet.Identification.ExpectationIsSatisifedBy(id, ctx, logger, ignoreCase: IgnoreCase));
                 if (id != null)
                 {
                     result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.Identification!, id, "Classification Identifier matched", match));
@@ -278,14 +287,15 @@ namespace Xbim.IDS.Validator.Core.Binders
 
 
             var classificationFacetExpr = Expression.Constant(facet, typeof(IfcClassificationFacet));
+            var ignoreCaseExpr = Expression.Constant(IgnoreCase, typeof(bool));
 
             // Expression we're building:
             // var psetRelAssociates = model.Instances.OfType<IfcRelAssociatesClassification>();
-            // var entities = IfcExtensions.GetIfcObjectsAssociatedWithClassification(psetRelAssociates, facet);
+            // var entities = IfcExtensions.GetIfcObjectsAssociatedWithClassification(psetRelAssociates, facet, ignoreCase);
 
             var propsMethod = ExpressionHelperMethods.EnumerableIfcClassificationSelector;
 
-            return Expression.Call(null, propsMethod, new[] { expression, classificationFacetExpr });
+            return Expression.Call(null, propsMethod, new[] { expression, classificationFacetExpr, ignoreCaseExpr });
 
 
         }
@@ -399,16 +409,17 @@ namespace Xbim.IDS.Validator.Core.Binders
 
 
             var classificationFacetExpr = Expression.Constant(facet, typeof(IfcClassificationFacet));
+            var ignoreCaseExpr = Expression.Constant(IgnoreCase, typeof(bool));
 
             // Expression we're building:
             // var entities = model.Instances.OfType<IfcObjectDefinition>();
-            // var filteredresult = entities.WhereIsAssociatedWithClassification(e, facet));
+            // var filteredresult = entities.WhereIsAssociatedWithClassification(e, facet, ignoreCase));
             // or
-            // var filteredresult =  IfcExtensions.WhereIsAssociatedWithClassification(entities, facet);
+            // var filteredresult =  IfcExtensions.WhereIsAssociatedWithClassification(entities, facet, ignoreCase);
 
             var propsMethod = ExpressionHelperMethods.EnumerableWhereAssociatedWithClassification;
 
-            return Expression.Call(null, propsMethod, new[] { expression, classificationFacetExpr });
+            return Expression.Call(null, propsMethod, new[] { expression, classificationFacetExpr, ignoreCaseExpr });
 
         }
 

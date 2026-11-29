@@ -1,6 +1,6 @@
 // generated code, any changes made directly here will be lost
-// Generated using Xids: 1.0.11
-// Generated using ids-lib: 1.0.95
+// Generated using Xids: 1.1.0.15
+// Generated using ids-lib: 1.0.121
 using Microsoft.Extensions.Logging;
 using System;
 using Xbim.Ifc4.Interfaces;

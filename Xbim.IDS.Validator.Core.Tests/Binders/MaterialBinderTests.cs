@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Xbim.IDS.Validator.Core.Binders;
 using Xbim.InformationSpecifications;
@@ -22,13 +22,16 @@ namespace Xbim.IDS.Validator.Core.Tests.Binders
         MaterialFacetBinder Binder { get; }
 
         [InlineData("Brick, Common", 3)]
+        [InlineData("brick, common", 0)] // Case-sensitive by default (IDS 1.0)
+        [InlineData("brick, common", 3, ConstraintType.Exact, CaseInsensitiveFacets.Material)]
         [InlineData("Vapor Retarder", 1)]
         [InlineData("Brick.*", 3, ConstraintType.Pattern)]
         [InlineData("Concrete.*", 6, ConstraintType.Pattern)]
         [InlineData(".*Sand.*", 3, ConstraintType.Pattern)]
         [Theory]
-        public void Can_Query_By_Materials(string materialName, int expectedCount, ConstraintType conType =  ConstraintType.Exact)
+        public void Can_Query_By_Materials(string materialName, int expectedCount, ConstraintType conType = ConstraintType.Exact, CaseInsensitiveFacets caseInsensitiveFacets = CaseInsensitiveFacets.None)
         {
+            Binder.SetOptions(new VerificationOptions { CaseInsensitiveFacets = caseInsensitiveFacets });
 
             MaterialFacet facet = new MaterialFacet
             {
@@ -53,13 +56,17 @@ namespace Xbim.IDS.Validator.Core.Tests.Binders
 
         }
 
-        [InlineData(37554, "Steel, Chrome Plated")]
-        [InlineData(10993, "Door - Handle")]
-        [InlineData(1752, "Brick, Common")]
-        [InlineData(1752, "Plaster")]
+        [InlineData(37554, "Steel, Chrome Plated", ValidationStatus.Pass, CaseInsensitiveFacets.None)]
+        [InlineData(10993, "Door - Handle", ValidationStatus.Pass, CaseInsensitiveFacets.None)]
+        [InlineData(1752, "Brick, Common", ValidationStatus.Pass, CaseInsensitiveFacets.None)]
+        [InlineData(1752, "brick, common", ValidationStatus.Fail, CaseInsensitiveFacets.None)]
+        [InlineData(1752, "brick, common", ValidationStatus.Pass, CaseInsensitiveFacets.Material)]
+        [InlineData(1752, "Plaster", ValidationStatus.Pass, CaseInsensitiveFacets.None)]
         [Theory]
-        public void CanValidateMaterialsForEntity(int entityLabel, string material)
+        public void CanValidateMaterialsForEntity(int entityLabel, string material, ValidationStatus expectedStatus, CaseInsensitiveFacets caseInsensitiveFacets)
         {
+            Binder.SetOptions(new VerificationOptions { CaseInsensitiveFacets = caseInsensitiveFacets });
+
             var instance = Model.Instances[entityLabel];
             MaterialFacet facet = new MaterialFacet()
             {
@@ -81,9 +88,16 @@ namespace Xbim.IDS.Validator.Core.Tests.Binders
                 logger.Log(level, "Message: {message}", message);
             }
 
-            validationResult.Successful.Should().NotBeEmpty();
-            validationResult.Failures.Should().BeEmpty();
-            validationResult.ValidationStatus.Should().Be(ValidationStatus.Pass);
+            if (expectedStatus == ValidationStatus.Pass)
+            {
+                validationResult.Successful.Should().NotBeEmpty();
+                validationResult.Failures.Should().BeEmpty();
+            }
+            else
+            {
+                validationResult.Failures.Should().NotBeEmpty();
+            }
+            validationResult.ValidationStatus.Should().Be(expectedStatus);
 
         }
 

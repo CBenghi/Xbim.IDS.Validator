@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Xbim.IDS.Validator.Core.Binders;
 using Xbim.IDS.Validator.Core.Extensions;
@@ -24,13 +24,15 @@ namespace Xbim.IDS.Validator.Core.Tests.Binders
       
         [InlineData("Uniclass", "EF_25_30_97", 5)] // Via Type
         [InlineData("Uniclass", "Pr_40_50_12", 7)]
-        [InlineData("uniclass", "PR_40_50_12", 7)]
+        [InlineData("uniclass", "PR_40_50_12", 0)] // Case-sensitive by default (IDS 1.0)
+        [InlineData("uniclass", "PR_40_50_12", 7, ConstraintType.Exact, ConstraintType.Exact, CaseInsensitiveFacets.Classification)]
         [InlineData("Uniclass", "Pr_40_50.*", 7, ConstraintType.Exact, ConstraintType.Pattern)]
         [InlineData("", "Pr_40_50_12", 7)]
         [InlineData("Uniclass", "", 12)]
         [Theory]
-        public void Can_Query_By_Classifications(string system, string identifier, int expectedCount, ConstraintType sysConType = ConstraintType.Exact, ConstraintType idConType = ConstraintType.Exact)
+        public void Can_Query_By_Classifications(string system, string identifier, int expectedCount, ConstraintType sysConType = ConstraintType.Exact, ConstraintType idConType = ConstraintType.Exact, CaseInsensitiveFacets caseInsensitiveFacets = CaseInsensitiveFacets.None)
         {
+            Binder.SetOptions(new VerificationOptions { CaseInsensitiveFacets = caseInsensitiveFacets });
 
             IfcClassificationFacet facet = new IfcClassificationFacet
             {
@@ -66,15 +68,19 @@ namespace Xbim.IDS.Validator.Core.Tests.Binders
         }
 
 
-        [InlineData("Uniclass", "Pr_40_50_12")]
-        [InlineData("UNICLASS", "PR_40_50_12")]
-        [InlineData("uniclass", "pr_40_50_12")]
-        [InlineData("Uniclass", null)]
-        [InlineData(null, "Pr_40_50_12")]   // Technically invalid since 0.97
-        [InlineData(null, null)]
+        [InlineData("Uniclass", "Pr_40_50_12", ValidationStatus.Pass, CaseInsensitiveFacets.None)]
+        [InlineData("UNICLASS", "PR_40_50_12", ValidationStatus.Fail, CaseInsensitiveFacets.None)]
+        [InlineData("uniclass", "pr_40_50_12", ValidationStatus.Fail, CaseInsensitiveFacets.None)]
+        [InlineData("UNICLASS", "PR_40_50_12", ValidationStatus.Pass, CaseInsensitiveFacets.Classification)]
+        [InlineData("uniclass", "pr_40_50_12", ValidationStatus.Pass, CaseInsensitiveFacets.Classification)]
+        [InlineData("Uniclass", null, ValidationStatus.Pass, CaseInsensitiveFacets.None)]
+        [InlineData(null, "Pr_40_50_12", ValidationStatus.Pass, CaseInsensitiveFacets.None)]   // Technically invalid since 0.97
+        [InlineData(null, null, ValidationStatus.Pass, CaseInsensitiveFacets.None)]
         [Theory]
-        public void CanValidateClassificationsReferencesForEntity(string system, string identifier)
+        public void CanValidateClassificationsReferencesForEntity(string system, string identifier, ValidationStatus expectedStatus, CaseInsensitiveFacets caseInsensitiveFacets)
         {
+            Binder.SetOptions(new VerificationOptions { CaseInsensitiveFacets = caseInsensitiveFacets });
+
             var instance = Model.Instances[59964];
             IfcClassificationFacet facet = new IfcClassificationFacet
             {
@@ -100,10 +106,17 @@ namespace Xbim.IDS.Validator.Core.Tests.Binders
                 logger.Log(level, "Message: {message}", message);
             }
 
-            validationResult.Successful.Should().NotBeEmpty();
-            validationResult.Failures.Should().BeEmpty();
+            if (expectedStatus == ValidationStatus.Pass)
+            {
+                validationResult.Successful.Should().NotBeEmpty();
+                validationResult.Failures.Should().BeEmpty();
+            }
+            else
+            {
+                validationResult.Failures.Should().NotBeEmpty();
+            }
 
-            validationResult.ValidationStatus.Should().Be(ValidationStatus.Pass);
+            validationResult.ValidationStatus.Should().Be(expectedStatus);
 
         }
 

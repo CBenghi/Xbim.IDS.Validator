@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using Xbim.Common;
 using Xbim.IDS.Validator.Core.Binders;
 using Xbim.Ifc4;
@@ -122,14 +122,16 @@ namespace Xbim.IDS.Validator.Core.Tests.Binders
 
         [InlineData(10993, "IFCDOOR", "DOOR")]
         //[InlineData(10993, "IFCDOOR", "Door")]
-        //[InlineData(10993, "IfcDoor", "DOOR")]
+        [InlineData(10993, "IfcDoor", null, false, false)]
+        [InlineData(10993, "IfcDoor", null, false, true, CaseInsensitiveFacets.Entity)]
         [InlineData(10993, "IFCDOOR", null)]
         [InlineData(4705, "IFCWALLSTANDARDCASE", "PARTITIONING")] // Matches exact Type
         [InlineData(4705, "IFCWALL", "PARTITIONING", true)] // Matches Subtype
         [InlineData(4705, "IFCACTOR", null, true, false)] // Won't match as nota subtype
         [Theory]
-        public void Can_Validate_Types(int entityLabel, string expectedType, string expectedPredefined, bool allowSubType = false, bool shouldPass = true)
+        public void Can_Validate_Types(int entityLabel, string expectedType, string expectedPredefined, bool allowSubType = false, bool shouldPass = true, CaseInsensitiveFacets caseInsensitiveFacets = CaseInsensitiveFacets.None)
         {
+            Binder.SetOptions(new VerificationOptions { CaseInsensitiveFacets = caseInsensitiveFacets });
 
             var entity = Model.Instances[entityLabel];
             var propFacet = new IfcTypeFacet

@@ -61,7 +61,8 @@ namespace Xbim.IDS.Validator.Console.Actions
                 {
                     if (File.Exists(modelFile) != true)
                     {
-                        logger.LogWarning("Model {file} not found", modelFile);
+                        var f = new FileInfo(modelFile);
+                        logger.LogWarning("Model {file} not found", f.FullName);
                         return -1;
                     }
 

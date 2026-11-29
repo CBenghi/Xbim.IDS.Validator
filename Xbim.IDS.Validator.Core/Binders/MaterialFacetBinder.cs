@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -6,20 +6,29 @@ using System.Linq.Expressions;
 using Xbim.Common;
 using Xbim.IDS.Validator.Core.Extensions;
 using Xbim.IDS.Validator.Core.Helpers;
+using Xbim.IDS.Validator.Common.Interfaces;
 using Xbim.Ifc4.Interfaces;
 using Xbim.InformationSpecifications;
 using static Xbim.InformationSpecifications.RequirementCardinalityOptions;
 
 namespace Xbim.IDS.Validator.Core.Binders
 {
-    public class MaterialFacetBinder : FacetBinderBase<MaterialFacet>
+    public class MaterialFacetBinder : FacetBinderBase<MaterialFacet>, ISupportOptions
     {
         private readonly ILogger<MaterialFacetBinder> logger;
+        private VerificationOptions? options;
 
         public MaterialFacetBinder(ILogger<MaterialFacetBinder> logger) : base(logger)
         {
             this.logger = logger;
         }
+
+        public void SetOptions(VerificationOptions? options)
+        {
+            this.options = options;
+        }
+
+        private bool IgnoreCase => options?.CaseInsensitiveFacets.HasFlag(CaseInsensitiveFacets.Material) == true;
 
         public override Expression BindSelectionExpression(Expression baseExpression, MaterialFacet facet)
         {
@@ -122,7 +131,7 @@ namespace Xbim.IDS.Validator.Core.Binders
                     {
                         var materialName = material;
                     
-                        if (facet.Value.ExpectationIsSatisifedBy(materialName, ctx, logger, true))
+                        if (facet.Value.ExpectationIsSatisifedBy(materialName, ctx, logger, ignoreCase: IgnoreCase))
                         {
                             result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.Value!, materialName, "Material matched", item));
                             success = true;
@@ -208,14 +217,15 @@ namespace Xbim.IDS.Validator.Core.Binders
 
 
             var materialFacetExpr = Expression.Constant(materialFacet, typeof(MaterialFacet));
+            var ignoreCaseExpr = Expression.Constant(IgnoreCase, typeof(bool));
 
             // Expression we're building:
             // var psetRelAssociates = model.Instances.OfType<IIfcRelAssociatesMaterial>();
-            // var entities = IfcExtensions.GetIfcObjectsUsingMaterials(psetRelAssociates, materialFacet);
+            // var entities = IfcExtensions.GetIfcObjectsUsingMaterials(psetRelAssociates, materialFacet, ignoreCase);
 
             var propsMethod = ExpressionHelperMethods.EnumerableIfcMaterialSelector;
 
-            return Expression.Call(null, propsMethod, new[] { expression, materialFacetExpr });
+            return Expression.Call(null, propsMethod, new[] { expression, materialFacetExpr, ignoreCaseExpr });
         }
 
         /// <summary>
@@ -240,16 +250,17 @@ namespace Xbim.IDS.Validator.Core.Binders
 
 
             var materialFacetExpr = Expression.Constant(facet, typeof(MaterialFacet));
+            var ignoreCaseExpr = Expression.Constant(IgnoreCase, typeof(bool));
 
             // Expression we're building:
             // var entities = model.Instances.OfType<IfcObjectDefinition>();
-            // var filteredresult = entities.WhereAssociatedWithMaterial(e, facet));
+            // var filteredresult = entities.WhereAssociatedWithMaterial(e, facet, ignoreCase));
             // or
-            // var filteredresult =  IfcExtensions.WhereAssociatedWithMaterial(entities, facet);
+            // var filteredresult =  IfcExtensions.WhereAssociatedWithMaterial(entities, facet, ignoreCase);
 
             var propsMethod = ExpressionHelperMethods.EnumerableWhereAssociatedWithMaterial;
 
-            return Expression.Call(null, propsMethod, new[] { expression, materialFacetExpr });
+            return Expression.Call(null, propsMethod, new[] { expression, materialFacetExpr, ignoreCaseExpr });
 
         }
     }

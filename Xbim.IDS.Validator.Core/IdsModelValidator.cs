@@ -1,4 +1,4 @@
-﻿using IdsLib;
+using IdsLib;
 using IdsLib.IdsSchema.IdsNodes;
 using Microsoft.Extensions.Logging;
 using System;
@@ -59,6 +59,12 @@ namespace Xbim.IDS.Validator.Core
         public async Task<ValidationOutcome> ValidateAgainstXidsAsync(IModel model, Xids idsSpec, ILogger userLogger, Func<ValidationRequirement, SpecificationsGroup, Task>? requirementCompleted, VerificationOptions? verificationOptions = null,
             CancellationToken token = default)
         {
+            return await ValidateAgainstXidsCoreAsync(model, idsSpec, userLogger, requirementCompleted, verificationOptions, precomputedAuditStatus: null, token);
+        }
+
+        private async Task<ValidationOutcome> ValidateAgainstXidsCoreAsync(IModel model, Xids idsSpec, ILogger userLogger, Func<ValidationRequirement, SpecificationsGroup, Task>? requirementCompleted, VerificationOptions? verificationOptions,
+            Audit.Status? precomputedAuditStatus, CancellationToken token)
+        {
             if (userLogger is null)
             {
                 throw new ArgumentNullException(nameof(userLogger));
@@ -75,8 +81,9 @@ namespace Xbim.IDS.Validator.Core
                 var outcome = new ValidationOutcome(idsSpec);
                 if (verificationOptions.PermittedIdsAuditStatuses != VerificationOptions.AnyState)
                 {
-                    // Validate the IDS
-                    Audit.Status schemaStatus = ValidateIdsSchema(idsSpec, userLogger);
+                    // Use the raw-XML audit status when already computed from file load; otherwise audit the exported Xids
+                    Audit.Status schemaStatus = precomputedAuditStatus ?? ValidateIdsSchema(idsSpec, userLogger);
+                    outcome.IdsAuditStatus = schemaStatus;
 
                     if (!verificationOptions.PermittedIdsAuditStatuses.HasFlag(schemaStatus))
                     {
@@ -142,6 +149,23 @@ namespace Xbim.IDS.Validator.Core
             }
         }
 
+        private Audit.Status ValidateIdsXml(XDocument doc, ILogger userLogger)
+        {
+            using (var memStream = new MemoryStream())
+            {
+                doc.Save(memStream);
+                memStream.Seek(0, SeekOrigin.Begin);
+                return schemaValidator.ValidateIDS(memStream, userLogger);
+            }
+        }
+
+        private static bool IsXmlIdsFile(string idsFile)
+        {
+            var ext = Path.GetExtension(idsFile);
+            return string.Equals(ext, ".ids", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ext, ".xml", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <inheritdoc/>
         public async Task<ValidationOutcome> ValidateAgainstIdsAsync(IModel model, string idsFile, ILogger userLogger, Func<ValidationRequirement, SpecificationsGroup, Task>? requirementCompleted, VerificationOptions? verificationOptions = null,
             CancellationToken token = default)
@@ -153,6 +177,7 @@ namespace Xbim.IDS.Validator.Core
 
             try
             {
+                verificationOptions ??= new VerificationOptions();
                 ModelBinder.SetOptions(verificationOptions);
 
                 if (!Xids.CanLoad(new FileInfo(idsFile)))
@@ -162,14 +187,41 @@ namespace Xbim.IDS.Validator.Core
                     userLogger.LogError("Unable to open IDS file '{idsFile}", idsFile);
                     return outcome;
                 }
-                
-                Xids? idsSpec = LoadIdsFile(idsFile, userLogger, verificationOptions);
+
+                XDocument? preparedDoc = PrepareIdsDocument(idsFile, userLogger, verificationOptions);
+
+                // Audit the raw XML before Xids load/normalization so standard violations (e.g. non-uppercase IFC types) are caught accurately
+                Audit.Status? rawAuditStatus = null;
+                if (verificationOptions.PermittedIdsAuditStatuses != VerificationOptions.AnyState)
+                {
+                    if (preparedDoc != null)
+                    {
+                        rawAuditStatus = ValidateIdsXml(preparedDoc, userLogger);
+                    }
+                    else if (IsXmlIdsFile(idsFile))
+                    {
+                        rawAuditStatus = schemaValidator.ValidateIDS(idsFile, userLogger);
+                    }
+
+                    if (rawAuditStatus.HasValue && !verificationOptions.PermittedIdsAuditStatuses.HasFlag(rawAuditStatus.Value))
+                    {
+                        var failedOutcome = new ValidationOutcome(new Xids())
+                        {
+                            IdsAuditStatus = rawAuditStatus
+                        };
+                        failedOutcome.MarkCompletelyFailed($"IDS Validation failed: {rawAuditStatus}");
+                        userLogger.LogError("IDS '{idsFile}' was invalid: {auditstatus}", idsFile, rawAuditStatus);
+                        return failedOutcome;
+                    }
+                }
+
+                Xids? idsSpec = LoadIdsFile(idsFile, preparedDoc, userLogger, verificationOptions);
                 if (idsSpec == null)
                 {
-                    var schemaErrs = schemaValidator.ValidateIDS(idsFile, userLogger);
+                    var schemaErrs = rawAuditStatus ?? schemaValidator.ValidateIDS(idsFile, userLogger);
                     throw new Exception($"Invalid IDS file '{idsFile}': {schemaErrs} - check logs");
                 }
-                return await ValidateAgainstXidsAsync(model, idsSpec, userLogger, requirementCompleted, verificationOptions, token);
+                return await ValidateAgainstXidsCoreAsync(model, idsSpec, userLogger, requirementCompleted, verificationOptions, rawAuditStatus, token);
 
             }
             catch (Exception ex)
@@ -182,9 +234,9 @@ namespace Xbim.IDS.Validator.Core
             }
         }
 
-        private Xids? LoadIdsFile(string idsFile, ILogger logger, VerificationOptions? verificationOptions)
+        private XDocument? PrepareIdsDocument(string idsFile, ILogger logger, VerificationOptions verificationOptions)
         {
-            if (verificationOptions?.PerformInPlaceSchemaUpgrade == true && idsSchemaMigrator.HasMigrationsToApply(idsFile))
+            if (verificationOptions.PerformInPlaceSchemaUpgrade && idsSchemaMigrator.HasMigrationsToApply(idsFile))
             {
                 // Do an in-place upgrade to latest schema
                 // Note: won't support zipped IDS upgrades, JSON etc.
@@ -196,24 +248,36 @@ namespace Xbim.IDS.Validator.Core
                 {
                     logger.LogInformation("IDS file upgraded in-place to latest schema");
 
-                    if (verificationOptions?.RuntimeTokens?.Any() == true)
+                    if (verificationOptions.RuntimeTokens?.Any() == true)
                     {
                         upgraded = detokeniser.ReplaceTokens(upgraded, verificationOptions.RuntimeTokens);
                     }
-                    return Xids.LoadBuildingSmartIDS(upgraded.Root, logger);
+                    return upgraded;
                 }
                 else
                 {
                     logger.LogWarning("Failed to update IDS to latest schema. Using original version");
                 }
-
             }
-            if (verificationOptions?.RuntimeTokens?.Any() == true)
+            if (verificationOptions.RuntimeTokens?.Any() == true)
             {
-                XDocument doc = detokeniser.ReplaceTokens(new FileInfo(idsFile), verificationOptions.RuntimeTokens);
-                return Xids.LoadBuildingSmartIDS(doc.Root, logger);
+                return detokeniser.ReplaceTokens(new FileInfo(idsFile), verificationOptions.RuntimeTokens);
             }
-            return Xids.LoadBuildingSmartIDS(idsFile, logger);
+            return null;
+        }
+
+        private Xids? LoadIdsFile(string idsFile, XDocument? preparedDoc, ILogger logger, VerificationOptions verificationOptions)
+        {
+            var loadOptions = new XidsLoadOptions
+            {
+                IfcTypeCase = verificationOptions.IfcTypeCaseMode
+            };
+
+            if (preparedDoc != null)
+            {
+                return Xids.LoadBuildingSmartIDS(preparedDoc.Root, logger, options: loadOptions);
+            }
+            return Xids.LoadBuildingSmartIDS(idsFile, logger, loadOptions);
         }
 
         private ValidationRequirement VerifyModelAgainstSpecification(Specification spec, IModel model, ILogger userLogger, CancellationToken token, VerificationOptions options)

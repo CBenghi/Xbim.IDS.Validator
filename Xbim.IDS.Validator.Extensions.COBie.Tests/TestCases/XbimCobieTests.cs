@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using Xbim.Common.Step21;
 using Xbim.IDS.Validator.Core;
 using Xunit.Abstractions;
@@ -20,8 +20,9 @@ namespace Xbim.IDS.Validator.Extensions.COBie.Tests.TestCases
         [Theory]
         public async Task COBieSupported(string idsFile, ValidationStatus expected)
         {
+            // COBie IDS files use non-standard ifcVersion="COBIE2.4", which fails buildingSMART IFC IDS XSD auditing
             var outcome = await VerifyIdsFile(idsFile, schemaVersion: XbimSchemaVersion.Cobie2X4, options:
-                new VerificationOptions { IncludeSubtypes = true, AllowDerivedAttributes = true, PermittedIdsAuditStatuses = VerificationOptions.Relaxed });
+                new VerificationOptions { IncludeSubtypes = true, AllowDerivedAttributes = true, PermittedIdsAuditStatuses = VerificationOptions.AnyState });
 
             outcome.Status.Should().Be(expected);
         }
