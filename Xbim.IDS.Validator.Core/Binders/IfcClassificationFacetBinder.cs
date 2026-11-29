@@ -312,8 +312,9 @@ namespace Xbim.IDS.Validator.Core.Binders
             {
                 foreach (var cl in obj.HasAssociations.OfType<IIfcRelAssociatesClassification>().Select(r => r.RelatingClassification))
                 {
-                    if(cl != null)
-                        yield return cl.GetSystem();
+                    var sys = cl?.GetSystem();
+                    if (sys != null)
+                        yield return sys;
                 }
                 if (item is IIfcObject o)
                 {
@@ -321,8 +322,9 @@ namespace Xbim.IDS.Validator.Core.Binders
                     {
                         foreach (var cl in type.RelatingType.HasAssociations.OfType<IIfcRelAssociatesClassification>().Select(r => r.RelatingClassification))
                         {
-                            if (cl != null)
-                                yield return cl.GetSystem();
+                            var sys = cl?.GetSystem();
+                            if (sys != null)
+                                yield return sys;
                         }
                     }
                 }
@@ -333,8 +335,9 @@ namespace Xbim.IDS.Validator.Core.Binders
                 // Edge-case where spec supports classification of materials
                 foreach (var cl in m.HasExternalReferences.OfType<IIfcExternalReferenceRelationship>().Select(r => r.RelatingReference).OfType<IIfcClassificationReference>())
                 {
-                    if (cl != null)
-                        yield return cl.GetSystem();
+                    var sys = cl?.GetSystem();
+                    if (sys != null)
+                        yield return sys;
                 }
 
             }

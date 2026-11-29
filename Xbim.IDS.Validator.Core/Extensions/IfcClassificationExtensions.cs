@@ -111,6 +111,13 @@ namespace Xbim.IDS.Validator.Core.Extensions
 
             switch (classSelect)
             {
+                case Xbim.Ifc2x3.ExternalReferenceResource.IfcClassificationNotation notation:
+                    foreach (var value in GetNotationIdentifiers(notation))
+                    {
+                        yield return value;
+                    }
+                    break;
+
                 case IIfcClassificationReference classRef:
                     foreach(var item in GetClassificationIdentifiers((IIfcClassificationReferenceSelect)classRef, logger))
                     {
@@ -185,6 +192,9 @@ namespace Xbim.IDS.Validator.Core.Extensions
         {
             switch (select)
             {
+                case Xbim.Ifc2x3.ExternalReferenceResource.IfcClassificationNotation notation:
+                    return GetSystemFromNotation(notation)!;
+
                 case IIfcClassificationReference reference:
                     return GetSystem(reference.ReferencedSource, logger);
 
@@ -195,6 +205,80 @@ namespace Xbim.IDS.Validator.Core.Extensions
                     logger.LogNotImplemented($"ClassificationSelect not implemented: {select.GetType().Name}");
                     return default!;
             }
+        }
+
+        private static IEnumerable<string> GetNotationIdentifiers(Xbim.Ifc2x3.ExternalReferenceResource.IfcClassificationNotation notation)
+        {
+            var yielded = new HashSet<string>();
+            foreach (var facet in notation.NotationFacets)
+            {
+                var value = facet.NotationValue.Value?.ToString();
+                if (!string.IsNullOrEmpty(value) && yielded.Add(value))
+                {
+                    yield return value;
+                }
+            }
+
+            // Traverse any parent IfcClassificationItems in IFC2x3 classification hierarchies
+            var facetLabels = new HashSet<int>(notation.NotationFacets.Select(f => f.EntityLabel));
+            var items = notation.Model.Instances
+                .OfType<Xbim.Ifc2x3.ExternalReferenceResource.IfcClassificationItem>()
+                .Where(ci => ci.Notation != null && facetLabels.Contains(ci.Notation.EntityLabel));
+
+            var visited = new HashSet<int>();
+            var queue = new Queue<Xbim.Ifc2x3.ExternalReferenceResource.IfcClassificationItem>(items);
+            while (queue.Count > 0)
+            {
+                var current = queue.Dequeue();
+                if (!visited.Add(current.EntityLabel))
+                    continue;
+
+                var val = current.Notation?.NotationValue.Value?.ToString();
+                if (!string.IsNullOrEmpty(val) && yielded.Add(val))
+                {
+                    yield return val;
+                }
+
+                foreach (var rel in current.IsClassifiedItemIn)
+                {
+                    if (rel.RelatingItem != null)
+                    {
+                        queue.Enqueue(rel.RelatingItem);
+                    }
+                }
+            }
+        }
+
+        private static IIfcClassification? GetSystemFromNotation(Xbim.Ifc2x3.ExternalReferenceResource.IfcClassificationNotation notation)
+        {
+            var facetLabels = new HashSet<int>(notation.NotationFacets.Select(f => f.EntityLabel));
+            var items = notation.Model.Instances
+                .OfType<Xbim.Ifc2x3.ExternalReferenceResource.IfcClassificationItem>()
+                .Where(ci => ci.Notation != null && facetLabels.Contains(ci.Notation.EntityLabel));
+
+            var visited = new HashSet<int>();
+            var queue = new Queue<Xbim.Ifc2x3.ExternalReferenceResource.IfcClassificationItem>(items);
+            while (queue.Count > 0)
+            {
+                var current = queue.Dequeue();
+                if (!visited.Add(current.EntityLabel))
+                    continue;
+
+                if (current.ItemOf is IIfcClassification system)
+                {
+                    return system;
+                }
+
+                foreach (var rel in current.IsClassifiedItemIn)
+                {
+                    if (rel.RelatingItem != null)
+                    {
+                        queue.Enqueue(rel.RelatingItem);
+                    }
+                }
+            }
+
+            return null;
         }
 
         private static IIfcClassification GetSystem(this IIfcClassificationReferenceSelect select, ILogger? logger = null)
