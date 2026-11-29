@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -113,7 +113,7 @@ namespace Xbim.IDS.Validator.Core.Binders
         public override void ValidateEntity(IPersistEntity item, IfcPropertyFacet facet, Cardinality cardinality, IdsValidationResult result)
         {
             var ctx = CreateValidationContext(cardinality, facet);
-            var psets = GetPropertySetsMatching(item.EntityLabel, facet.PropertySetName, logger);
+            var psets = GetPropertySetCandidates(item.EntityLabel, facet.PropertySetName, logger).ToList();
             if (psets.Any())
             {
                 bool? success = null;
@@ -121,16 +121,16 @@ namespace Xbim.IDS.Validator.Core.Binders
                 foreach (var pset in psets)
                 {
 
-                    result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.PropertySetName!, pset.Name, "PropertySet Matched", pset));
+                    result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.PropertySetName!, pset.Name, "PropertySet Matched", pset.Entity));
                     
                     var props = GetPropertiesMatching<IIfcSimpleProperty>(item.EntityLabel, pset.Name, facet.PropertyName);
                     var quants = GetQuantitiesMatching(item.EntityLabel, pset.Name, facet.PropertyName);
                     var predefinedProps = GetPredefinedPropertiesMatching(item.EntityLabel, pset.Name);
                     if (props.Any() || quants.Any() || predefinedProps.Any())
                     {
-                        CheckProperties(facet, cardinality, result, ctx, ref success, ref failure, pset, props);
-                        CheckQuants(facet, cardinality, result, ctx, ref success, ref failure, pset, quants);
-                        CheckPredefined(facet, cardinality, result, ctx, ref success, ref failure, pset, predefinedProps);
+                        CheckProperties(facet, cardinality, result, ctx, ref success, ref failure, pset.Name, props);
+                        CheckQuants(facet, cardinality, result, ctx, ref success, ref failure, pset.Name, quants);
+                        CheckPredefined(facet, cardinality, result, ctx, ref success, ref failure, pset.Name, predefinedProps);
                     }
                     else
                     {
@@ -151,7 +151,7 @@ namespace Xbim.IDS.Validator.Core.Binders
                         { 
                             if(cardinality == Cardinality.Expected)
                             {
-                                result.Fail(ValidationMessage.Failure(ctx, fn => fn.PropertyName!, null, $"No matching property in PropertySet '{pset.Name}'", pset));
+                                result.Fail(ValidationMessage.Failure(ctx, fn => fn.PropertyName!, null, $"No matching property in PropertySet '{pset.Name}'", pset.Entity));
                                 failure = true;
                             }
                             
@@ -201,7 +201,7 @@ namespace Xbim.IDS.Validator.Core.Binders
 
         }
 
-        private void CheckProperties(IfcPropertyFacet facet, Cardinality cardinality, IdsValidationResult result, ValidationContext<IfcPropertyFacet> ctx, ref bool? success, ref bool? failure, IIfcPropertySetDefinition pset, IEnumerable<IIfcSimpleProperty> props)
+        private void CheckProperties(IfcPropertyFacet facet, Cardinality cardinality, IdsValidationResult result, ValidationContext<IfcPropertyFacet> ctx, ref bool? success, ref bool? failure, string psetName, IEnumerable<IIfcSimpleProperty> props)
         {
             foreach (var prop in props)
             {
@@ -234,31 +234,31 @@ namespace Xbim.IDS.Validator.Core.Binders
                 // TODO: Refactor
                 if (satisfiedProp)
                 {
-                    result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.PropertyName!, prop.Name, $"Property provided in {pset.Name}", prop));
+                    result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.PropertyName!, prop.Name, $"Property provided in {psetName}", prop));
                     success = true;
                 }
                 else
                 {
-                    result.Fail(ValidationMessage.Failure(ctx, fn => fn.PropertyName!, prop.Name, $"No property matching in {pset.Name}", prop));
+                    result.Fail(ValidationMessage.Failure(ctx, fn => fn.PropertyName!, prop.Name, $"No property matching in {psetName}", prop));
                     failure = true;
                 }
 
                 var vals = string.Join(',', values.Select(v => GetNormalisedValue(v)));
                 if (satisfiedValue)
                 {
-                    result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.PropertyValue!, vals, $"Value matched in {pset.Name}.{prop.Name}", prop));
+                    result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.PropertyValue!, vals, $"Value matched in {psetName}.{prop.Name}", prop));
                     success = true;
                 }
                 else
                 {
-                    result.Fail(ValidationMessage.Failure(ctx, fn => fn.PropertyValue!, vals, $"Invalid Value in {pset.Name}.{prop.Name}", prop));
+                    result.Fail(ValidationMessage.Failure(ctx, fn => fn.PropertyValue!, vals, $"Invalid Value in {psetName}.{prop.Name}", prop));
                     failure = true;
                 }
 
             }
         }
 
-        private void CheckQuants(IfcPropertyFacet facet, Cardinality cardinality, IdsValidationResult result, ValidationContext<IfcPropertyFacet> ctx, ref bool? success, ref bool? failure, IIfcPropertySetDefinition pset, IEnumerable<IIfcPhysicalQuantity> quants)
+        private void CheckQuants(IfcPropertyFacet facet, Cardinality cardinality, IdsValidationResult result, ValidationContext<IfcPropertyFacet> ctx, ref bool? success, ref bool? failure, string psetName, IEnumerable<IIfcPhysicalQuantity> quants)
         {
             foreach (var quant in quants)
             {
@@ -271,12 +271,12 @@ namespace Xbim.IDS.Validator.Core.Binders
                 // TODO: No test cases for Quantity values
                 if (isPopulated == valueExpected)
                 {
-                    result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.PropertyName!, quant.Name, $"Quantity provided in {pset.Name}", quant));
+                    result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.PropertyName!, quant.Name, $"Quantity provided in {psetName}", quant));
                     success = true;
                 }
                 else
                 {
-                    result.Fail(ValidationMessage.Failure(ctx, fn => fn.PropertyName!, quant.Name, $"No quantity matching in {pset.Name}", quant));
+                    result.Fail(ValidationMessage.Failure(ctx, fn => fn.PropertyName!, quant.Name, $"No quantity matching in {psetName}", quant));
                     failure = true;
                 }
                 ValidateDataType(ctx, result, propValue, facet.DataType);
@@ -284,19 +284,19 @@ namespace Xbim.IDS.Validator.Core.Binders
 
                 if (ValueSatifiesConstraint(facet, value, ctx))
                 {
-                    result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.PropertyValue!, value, $"Quantity matched in {pset.Name}.{quant.Name}", propValue));
+                    result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.PropertyValue!, value, $"Quantity matched in {psetName}.{quant.Name}", propValue));
                     success = true;
                 }
                 else
                 {
-                    result.Fail(ValidationMessage.Failure(ctx, fn => fn.PropertyValue!, value, $"Invalid quantity in {pset.Name}.{quant.Name}", propValue));
+                    result.Fail(ValidationMessage.Failure(ctx, fn => fn.PropertyValue!, value, $"Invalid quantity in {psetName}.{quant.Name}", propValue));
                     failure = true;
                 }
             }
         }
 
         // Check PredefinedPropertySets, using similar approach to AttributeFacets
-        private void CheckPredefined(IfcPropertyFacet facet, Cardinality cardinality, IdsValidationResult result, ValidationContext<IfcPropertyFacet> ctx, ref bool? success, ref bool? failure, IIfcPropertySetDefinition pset, IEnumerable<IIfcPreDefinedPropertySet> predefined)
+        private void CheckPredefined(IfcPropertyFacet facet, Cardinality cardinality, IdsValidationResult result, ValidationContext<IfcPropertyFacet> ctx, ref bool? success, ref bool? failure, string psetName, IEnumerable<IIfcPreDefinedPropertySet> predefined)
         {
             foreach (var predef in predefined)
             {
@@ -311,6 +311,11 @@ namespace Xbim.IDS.Validator.Core.Binders
                         attrvalue = ifc2x3Value.ToIfc4();
                     }
 #if XbimV6
+                    else if (IsIfc4x3Model() && attrvalue is Xbim.Ifc4x3.MeasureResource.IfcLogical ifc4x3Logical)
+                    {
+                        // Workaround for Xbim.Ifc4x3 ToIfc4() AmbiguousMatchException when IfcLogical is UNKNOWN (null)
+                        attrvalue = new Xbim.Ifc4.MeasureResource.IfcLogical((bool?)ifc4x3Logical.Value);
+                    }
                     else if (IsIfc4x3Model() && attrvalue is Xbim.Ifc4x3.MeasureResource.IfcValue ifc4x3Value)
                     {
                         attrvalue = ifc4x3Value.ToIfc4();
@@ -564,6 +569,23 @@ namespace Xbim.IDS.Validator.Core.Binders
                         .HasProperties.Where(ps => constraint.IsSatisfiedBy(ps.Name.Value, true, logger))
                         .OfType<T>());
             }
+            else if (IsIfc2x3Model() && entity is Xbim.Ifc2x3.MaterialResource.IfcMaterial ifc2x3Mat)
+            {
+                return Model.Instances.OfType<Xbim.Ifc2x3.MaterialPropertyResource.IfcExtendedMaterialProperties>()
+                    .Where(e => e.Material == ifc2x3Mat && e.Name.ToString() == psetName)
+                    .SelectMany(e => e.ExtendedProperties
+                        .OfType<IIfcProperty>()
+                        .Where(ps => constraint.IsSatisfiedBy(ps.Name.Value, true, logger))
+                        .OfType<T>());
+            }
+            else if (entity is IIfcMaterialDefinition matDef)
+            {
+                return matDef.HasProperties
+                    .Where(mp => mp.Name?.ToString() == psetName)
+                    .SelectMany(mp => mp.Properties
+                        .Where(ps => constraint.IsSatisfiedBy(ps.Name.Value, true, logger))
+                        .OfType<T>());
+            }
             else
             {
                 return Enumerable.Empty<T>();
@@ -665,6 +687,63 @@ namespace Xbim.IDS.Validator.Core.Binders
             }
         }
 
+
+        private IEnumerable<PropertySetCandidate> GetPropertySetCandidates(int entityLabel, ValueConstraint psetConstraint, ILogger? logger = null)
+        {
+            var entity = Model.Instances[entityLabel];
+
+            // handle edgecase where Pset is not specified. Pset is required but this
+            // allows us to just in time wild-card the psetname, enabling properties to be matched
+            if (psetConstraint.IsNullOrEmpty())
+            {
+                psetConstraint = new ValueConstraint();
+                psetConstraint.AddAccepted(new PatternConstraint(".*"));
+            }
+
+            if (IsIfc2x3Model() && entity is Xbim.Ifc2x3.MaterialResource.IfcMaterial ifc2x3Mat)
+            {
+                foreach (var emp in Model.Instances.OfType<Xbim.Ifc2x3.MaterialPropertyResource.IfcExtendedMaterialProperties>()
+                    .Where(e => e.Material == ifc2x3Mat))
+                {
+                    var name = emp.Name.ToString();
+                    if (psetConstraint?.IsSatisfiedBy(name, true, logger) == true)
+                    {
+                        yield return new PropertySetCandidate(emp, name);
+                    }
+                }
+                yield break;
+            }
+
+            if (entity is IIfcMaterialDefinition matDef)
+            {
+                foreach (var mp in matDef.HasProperties)
+                {
+                    var name = mp.Name?.ToString() ?? string.Empty;
+                    if (psetConstraint?.IsSatisfiedBy(name, true, logger) == true)
+                    {
+                        yield return new PropertySetCandidate(mp, name);
+                    }
+                }
+                yield break;
+            }
+
+            foreach (var pset in GetPropertySetsMatching(entityLabel, psetConstraint, logger))
+            {
+                yield return new PropertySetCandidate(pset, pset.Name?.ToString() ?? string.Empty);
+            }
+        }
+
+        private readonly struct PropertySetCandidate
+        {
+            public PropertySetCandidate(IPersistEntity entity, string name)
+            {
+                Entity = entity;
+                Name = name;
+            }
+
+            public IPersistEntity Entity { get; }
+            public string Name { get; }
+        }
 
         private IEnumerable<IIfcPropertySetDefinition> GetPropertySetsMatching(int entityLabel, ValueConstraint psetConstraint, ILogger? logger = null)
         {

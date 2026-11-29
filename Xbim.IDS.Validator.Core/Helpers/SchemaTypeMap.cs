@@ -1,8 +1,10 @@
-﻿using IdsLib.IfcSchema;
+using IdsLib.IfcSchema;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xbim.Common;
-using Xbim.Common.Metadata;
+using Xbim.Common.Step21;
+using Xbim.Ifc4.Interfaces;
 
 namespace Xbim.IDS.Validator.Core.Helpers
 {
@@ -26,6 +28,37 @@ namespace Xbim.IDS.Validator.Core.Helpers
                 return result;
             }
             return null;            
+        }
+
+        /// <summary>
+        /// Given an IFC2x3 occurrence (e.g. <c>IfcFlowTerminal</c> typed by <c>IfcAirTerminalType</c>),
+        /// returns the corresponding mapped IDS entity name in uppercase (e.g. <c>IFCAIRTERMINAL</c>), or <c>null</c> if none applies.
+        /// </summary>
+        public static string? InferIdsEntityForIfc2x3(IModel model, IPersistEntity entity)
+        {
+            if (model.SchemaVersion != XbimSchemaVersion.Ifc2X3 || entity is not IIfcObject obj)
+            {
+                return null;
+            }
+
+            var elementType = model.Metadata.ExpressType(entity)?.Name.ToUpperInvariant();
+            if (elementType is null)
+            {
+                return null;
+            }
+
+            foreach (var rel in obj.IsTypedBy)
+            {
+                var definingType = rel.RelatingType != null
+                    ? model.Metadata.ExpressType(rel.RelatingType)?.Name.ToUpperInvariant()
+                    : null;
+                if (definingType != null && _ifc2x3ReverseInferences.TryGetValue((elementType, definingType), out var idsEntity))
+                {
+                    return idsEntity;
+                }
+            }
+
+            return null;
         }
 
         public static ClassInfo? GetSchemaEquivalent(IModel model, string entityType)
@@ -55,57 +88,41 @@ namespace Xbim.IDS.Validator.Core.Helpers
         /// </summary>
         public static IEnumerable<KeyValuePair<string, SchemaInference>> Ifc2x3TypeMap { get => _ifc2x3Inferences; }
 
-        private static Lazy<IDictionary<string, SchemaInference>> lazySchemaMap = new Lazy<IDictionary<string, SchemaInference>>(() => BuildSchemaInferenceMappings());
+        private static readonly Lazy<IDictionary<string, SchemaInference>> lazySchemaMap = new Lazy<IDictionary<string, SchemaInference>>(BuildSchemaInferenceMappings);
+        private static readonly Lazy<IDictionary<(string ElementUpper, string DefiningTypeUpper), string>> lazyReverseSchemaMap = new Lazy<IDictionary<(string ElementUpper, string DefiningTypeUpper), string>>(BuildReverseSchemaInferenceMappings);
 
         static IDictionary<string, SchemaInference> _ifc2x3Inferences => lazySchemaMap.Value;
+        static IDictionary<(string ElementUpper, string DefiningTypeUpper), string> _ifc2x3ReverseInferences => lazyReverseSchemaMap.Value;
 
-        // Inferences: New types in later schemas that can be inferred in older schemas using Type information
+        // Inferences: New types in later schemas that can be inferred in IFC2x3 using Type information
+        // Sourced directly from ids-lib's authoritative buildingSMART ifc2x3-occurrence-type-mapping-table.
         static IDictionary<string, SchemaInference> BuildSchemaInferenceMappings()
         {
-            var baseSchema = ExpressMetaData.GetMetadata(new Ifc2x3.EntityFactoryIfc2x3());
-            var targetSchema = ExpressMetaData.GetMetadata(new Ifc4.EntityFactoryIfc4());
+            var dict = new Dictionary<string, SchemaInference>(StringComparer.OrdinalIgnoreCase);
 
-            var implicitlyMapped = GetMappings(baseSchema, targetSchema);
-
-            var dict = new Dictionary<string, SchemaInference>();
-
-            foreach( var mapping in implicitlyMapped)
+            foreach (var mapping in SchemaInfo.Ifc2x3SpecialEntityMaps)
             {
-                // The IFC2x3 element is usually the supertype of the IFC type, but not always
-                string ifc2x3Element = mapping.NewType.ExpressNameUpper switch
+                var elementInfo = SchemaInfo.SchemaIfc2x3[mapping.IfcEntity];
+                var definingTypeInfo = SchemaInfo.SchemaIfc2x3[mapping.IfcEntityType];
+                if (elementInfo != null && definingTypeInfo != null)
                 {
-                    "IFCVIBRATIONISOLATOR" => "IFCEQUIPMENTELEMENT",    // Special case for IfcVibrationIsolatorType which moved to abstract IfcElementComponent[Type] in IFC4
-                    "IFCSPACEHEATER" => "IFCENERGYCONVERSIONDEVICE",    // Spacial case for SpaceHeaterType which moved to IfcFlowTerminal in IFC4
-                    _ => mapping.NewType.SuperType.ExpressName
-                };
-                
-                var inference = new SchemaInference(SchemaInfo.SchemaIfc2x3[ifc2x3Element], SchemaInfo.SchemaIfc2x3[mapping.DefinedBy.ExpressName]);
-                dict.Add(mapping.NewType.ExpressNameUpper, inference);
-            }
-            return dict;
-
-        }
-
-
-
-        private static IEnumerable<(ExpressType NewType, ExpressType DefinedBy)> GetMappings(ExpressMetaData baseSchema, ExpressMetaData targetSchema)
-        {
-            var products = targetSchema.ExpressType("IFCPRODUCT");
-
-            foreach (var type in products.AllSubTypes)
-            {
-                if (baseSchema.ExpressType(type.ExpressNameUpper) == null)
-                {
-                    // New in the target (newer) schema. Check if a Type exists by convention we can use in the base schema
-                    var baseSchemaType = baseSchema.ExpressType(type.ExpressNameUpper + "TYPE");
-                    if (baseSchemaType != null)
-                    {
-                        // New but with Type we can use to discriminate in base schema
-                        yield return (type, baseSchemaType);
-                    }
-
+                    dict[mapping.IdsEntity.ToUpperInvariant()] = new SchemaInference(elementInfo, definingTypeInfo);
                 }
             }
+
+            return dict;
+        }
+
+        static IDictionary<(string ElementUpper, string DefiningTypeUpper), string> BuildReverseSchemaInferenceMappings()
+        {
+            var dict = new Dictionary<(string ElementUpper, string DefiningTypeUpper), string>();
+
+            foreach (var mapping in SchemaInfo.Ifc2x3SpecialEntityMaps)
+            {
+                dict[(mapping.IfcEntity.ToUpperInvariant(), mapping.IfcEntityType.ToUpperInvariant())] = mapping.IdsEntity.ToUpperInvariant();
+            }
+
+            return dict;
         }
 
 

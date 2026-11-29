@@ -1,4 +1,4 @@
-﻿using IdsLib.IfcSchema;
+using IdsLib.IfcSchema;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -211,6 +211,11 @@ namespace Xbim.IDS.Validator.Core.Binders
                         attrvalue = ifc2x3Value.ToIfc4();
                     }
 #if XbimV6
+                    else if (IsIfc4x3Model() && attrvalue is Xbim.Ifc4x3.MeasureResource.IfcLogical ifc4x3Logical)
+                    {
+                        // Workaround for Xbim.Ifc4x3 ToIfc4() AmbiguousMatchException when IfcLogical is UNKNOWN (null)
+                        attrvalue = new Xbim.Ifc4.MeasureResource.IfcLogical((bool?)ifc4x3Logical.Value);
+                    }
                     else if (IsIfc4x3Model() && attrvalue is Xbim.Ifc4x3.MeasureResource.IfcValue ifc4x3Value)
                     {
                         attrvalue = ifc4x3Value.ToIfc4();

@@ -153,6 +153,19 @@ namespace Xbim.IDS.Validator.Core.Binders
                     } 
                     else
                     {
+                        // Check IFC2x3 occurrence-type mapping table (e.g. IfcFlowTerminal + IfcAirTerminalType => IFCAIRTERMINAL)
+                        var inferredIdsEntity = SchemaTypeMap.InferIdsEntityForIfc2x3(Model, item);
+                        if (inferredIdsEntity != null && f.IfcType.ExpectationIsSatisifedBy(inferredIdsEntity, ctx, logger, ignoreCase: IgnoreCase))
+                        {
+                            result.MarkSatisified(ValidationMessage.Success(ctx, fn => fn.IfcType!, inferredIdsEntity, "Correct IFC Type (via IFC2x3 occurrence mapping)", item));
+                            break;
+                        }
+                        if (inferredIdsEntity != null && !IgnoreCase && !matchedIgnoringCase && ctx.FacetCardinality != Cardinality.Prohibited
+                            && f.IfcType.ExpectationIsSatisifedBy(inferredIdsEntity, ctx, logger, ignoreCase: true))
+                        {
+                            matchedIgnoringCase = true;
+                        }
+
                         var reason = matchedIgnoringCase
                             ? "IFC Type casing invalid (IDS requires uppercase entity names)"
                             : "IFC Type incorrect";
